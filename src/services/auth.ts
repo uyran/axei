@@ -86,8 +86,8 @@ export async function resetPassword(email: string): Promise<AuthResult> {
 }
 
 export async function getCurrentUser(): Promise<AuthUserSnapshot | null> {
-  const { data } = await supabase.auth.getUser();
-  const user = data.user;
+  const { data } = await supabase.auth.getSession();
+  const user = data.session?.user;
   if (!user) {
     return null;
   }

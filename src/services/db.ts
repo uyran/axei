@@ -116,6 +116,7 @@ export async function saveCardLocal(userId: string, card: Card): Promise<void> {
        background_seed = excluded.background_seed,
        front = excluded.front,
        back = excluded.back,
+       created_at = excluded.created_at,
        dirty = 1`,
     [
       card.id,
