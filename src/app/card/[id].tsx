@@ -76,6 +76,7 @@ export default function CardDetailScreen() {
   }
 
   const rotation = useSharedValue(0);
+  const [activeFace, setActiveFace] = useState<'front' | 'back'>('front');
 
   const [soundKey, setSoundKey] = useState<number>(0);
   const [selectedSoundUri, setSelectedSoundUri] = useState<number | null>(null);
@@ -149,7 +150,9 @@ export default function CardDetailScreen() {
     setNameSelection(undefined);
     editorRef.current?.dismissKeyboard();
     Keyboard.dismiss();
-    const target = rotation.value < 90 ? 180 : 0;
+    const nextFace = activeFace === 'front' ? 'back' : 'front';
+    setActiveFace(nextFace);
+    const target = nextFace === 'back' ? 180 : 0;
     rotation.value = withTiming(target, { duration: FLIP_DURATION_MS });
   }
 
@@ -208,7 +211,10 @@ export default function CardDetailScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <View style={styles.cardStage}>
-          <Animated.View style={[styles.cardFace, frontStyle]}>
+          <Animated.View
+            pointerEvents={activeFace === 'front' ? 'auto' : 'none'}
+            style={[styles.cardFace, frontStyle]}
+          >
             <CardBackground seed={card.backgroundSeed} style={styles.faceBackground} />
             <View style={[styles.faceContent, styles.frontFaceContent]}>
               <View style={[styles.frontStrip, styles.cardMenuBar]}>
@@ -259,7 +265,10 @@ export default function CardDetailScreen() {
             </View>
           </Animated.View>
 
-          <Animated.View style={[styles.cardFace, backStyle]}>
+          <Animated.View
+            pointerEvents={activeFace === 'back' ? 'auto' : 'none'}
+            style={[styles.cardFace, backStyle]}
+          >
             <CardBackground seed={card.backgroundSeed} style={styles.faceBackground} />
             <View style={[styles.faceContent, styles.frontFaceContent]}>
               <View style={[styles.frontStrip, styles.cardMenuBar]}>
@@ -341,6 +350,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     borderRadius: 20,
     overflow: 'hidden',
+    backfaceVisibility: 'hidden',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.65)',
     backgroundColor: colors.surface,
