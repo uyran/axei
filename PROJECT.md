@@ -27,11 +27,11 @@ O acesso é individual por usuário. Os dados devem permanecer protegidos por co
 
 ### Tecnologias utilizadas
 
-- Expo SDK 57.
-- React Native 0.86.3.
-- React 19.2.3.
-- TypeScript 6.
-- Expo Router, com rotas em `src/app`.
+- Expo SDK 58.
+- React Native 0.88.1.
+- React 19.3.0.
+- TypeScript ~6.0.3.
+- Expo Router ~58, com rotas em `src/app`.
 - Supabase para autenticação e serviços de backend.
 - `expo-sqlite` para persistência local da sessão.
 - `react-native-pell-rich-editor` e `react-native-webview` para o editor da frente do cartão.
