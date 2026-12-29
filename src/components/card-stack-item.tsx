@@ -1,13 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, {
+import { useEffect, useState } from 'react';
+import {
+  Animated,
   Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withSequence,
-  withTiming,
-} from 'react-native-reanimated';
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import { CardBackground } from '@/components/card-background';
 import { colors } from '@/constants/colors';
@@ -37,6 +38,19 @@ function previewText(html: string): string {
     .join('\n');
 }
 
+function createMotion(value: Animated.Value, targets: number[], durations: number[]) {
+  return Animated.sequence(
+    targets.map((toValue, index) =>
+      Animated.timing(value, {
+        toValue,
+        duration: durations[index],
+        easing: index === 0 ? Easing.out(Easing.quad) : Easing.inOut(Easing.quad),
+        useNativeDriver: true,
+      }),
+    ),
+  );
+}
+
 export function CardStackItem({
   card,
   width,
@@ -52,9 +66,11 @@ export function CardStackItem({
   onToggleFavorite,
 }: CardStackItemProps) {
   const emergency = isEmergencyCard(card);
-  const shuffleX = useSharedValue(0);
-  const shuffleY = useSharedValue(0);
-  const shuffleRotate = useSharedValue(0);
+  const [motion] = useState(() => ({
+    x: new Animated.Value(0),
+    y: new Animated.Value(0),
+    rotate: new Animated.Value(0),
+  }));
 
   useEffect(() => {
     if (!shuffleSeed) {
@@ -90,49 +106,34 @@ export function CardStackItem({
         -angle * Math.random() * 0.2,
         0,
       ];
-      shuffleX.value = withSequence(
-        withTiming(offsetsX[0], { duration: 130, easing: Easing.out(Easing.quad) }),
-        withTiming(offsetsX[1], { duration: 130, easing: Easing.inOut(Easing.quad) }),
-        withTiming(offsetsX[2], { duration: 130, easing: Easing.inOut(Easing.quad) }),
-        withTiming(offsetsX[3], { duration: 130, easing: Easing.inOut(Easing.quad) }),
-        withTiming(offsetsX[4], { duration: 170, easing: Easing.inOut(Easing.quad) }),
-      );
-      shuffleY.value = withSequence(
-        withTiming(offsetsY[0], { duration: 130, easing: Easing.out(Easing.quad) }),
-        withTiming(offsetsY[1], { duration: 130, easing: Easing.inOut(Easing.quad) }),
-        withTiming(offsetsY[2], { duration: 130, easing: Easing.inOut(Easing.quad) }),
-        withTiming(offsetsY[3], { duration: 130, easing: Easing.inOut(Easing.quad) }),
-        withTiming(offsetsY[4], { duration: 170, easing: Easing.inOut(Easing.quad) }),
-      );
-      shuffleRotate.value = withSequence(
-        withTiming(offsetsRotate[0], { duration: 130, easing: Easing.out(Easing.quad) }),
-        withTiming(offsetsRotate[1], { duration: 130, easing: Easing.inOut(Easing.quad) }),
-        withTiming(offsetsRotate[2], { duration: 130, easing: Easing.inOut(Easing.quad) }),
-        withTiming(offsetsRotate[3], { duration: 130, easing: Easing.inOut(Easing.quad) }),
-        withTiming(offsetsRotate[4], { duration: 170, easing: Easing.inOut(Easing.quad) }),
-      );
+      Animated.parallel([
+        createMotion(motion.x, offsetsX, [130, 130, 130, 130, 170]),
+        createMotion(motion.y, offsetsY, [130, 130, 130, 130, 170]),
+        createMotion(motion.rotate, offsetsRotate, [130, 130, 130, 130, 170]),
+      ]).start();
     } else {
       const distance = direction * baseDistance * intensity;
       const angle = direction * baseAngle * intensity;
-      shuffleX.value = withSequence(
-        withTiming(distance, { duration: 240, easing: Easing.out(Easing.quad) }),
-        withTiming(0, { duration: 400, easing: Easing.inOut(Easing.quad) }),
-      );
-      shuffleRotate.value = withSequence(
-        withTiming(angle, { duration: 240, easing: Easing.out(Easing.quad) }),
-        withTiming(0, { duration: 400, easing: Easing.inOut(Easing.quad) }),
-      );
+      Animated.parallel([
+        createMotion(motion.x, [distance, 0], [240, 400]),
+        createMotion(motion.rotate, [angle, 0], [240, 400]),
+      ]).start();
     }
-  }, [shuffleSeed, shuffleDirection, shuffleAxis, shuffleIntensity, width, shuffleX, shuffleY, shuffleRotate]);
+  }, [shuffleSeed, shuffleDirection, shuffleAxis, shuffleIntensity, width, motion]);
 
-  const shuffleStyle = useAnimatedStyle(() => ({
+  const shuffleStyle = {
     transform: [
-      { translateX: shuffleX.value },
-      { translateY: shuffleY.value },
+      { translateX: motion.x },
+      { translateY: motion.y },
       { perspective: 1000 },
-      { rotate: `${shuffleRotate.value}deg` },
+      {
+        rotate: motion.rotate.interpolate({
+          inputRange: [-180, 180],
+          outputRange: ['-180deg', '180deg'],
+        }),
+      },
     ],
-  }));
+  };
 
   return (
     <Animated.View style={[styles.cardSlot, { top, zIndex }, shuffleStyle]}>
