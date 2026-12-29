@@ -68,23 +68,7 @@ export default function HomeScreen() {
     setSoundKey((k) => k + 1);
   }
 
-  function resetStackGesture() {
-    shuffleTriggered.current = false;
-    shuffleJustHappened.current = false;
-    verticalScrollGesture.current = false;
-  }
-
-  function finishStackGesture() {
-    shuffleTriggered.current = false;
-    verticalScrollGesture.current = false;
-    if (shuffleJustHappened.current) {
-      setTimeout(() => {
-        shuffleJustHappened.current = false;
-      }, 300);
-    }
-  }
-
-  function handleStackResponderGrant(event: GestureResponderEvent) {
+  function handleStackTouchStart(event: GestureResponderEvent) {
     shuffleTouchStartY.current = event.nativeEvent.pageY;
     shuffleTouchStartX.current = event.nativeEvent.pageX;
     shuffleTriggered.current = false;
@@ -92,16 +76,7 @@ export default function HomeScreen() {
     verticalScrollGesture.current = false;
   }
 
-  function handleStackMoveCapture(event: GestureResponderEvent) {
-    if (shuffleTouchStartY.current == null || shuffleTouchStartX.current == null) {
-      return false;
-    }
-    const dy = event.nativeEvent.pageY - shuffleTouchStartY.current;
-    const dx = event.nativeEvent.pageX - shuffleTouchStartX.current;
-    return Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy);
-  }
-
-  function handleStackResponderMove(event: GestureResponderEvent) {
+  function handleStackTouchMove(event: GestureResponderEvent) {
     if (shuffleTriggered.current || shuffleTouchStartY.current == null || shuffleTouchStartX.current == null) {
       return;
     }
@@ -124,6 +99,19 @@ export default function HomeScreen() {
         console.log('[haptics] falha ao vibrar', error);
       });
     }
+  }
+
+  function handleStackTouchEnd() {
+    shuffleTouchStartY.current = null;
+    shuffleTouchStartX.current = null;
+  }
+
+  function resetStackGesture() {
+    shuffleTouchStartY.current = null;
+    shuffleTouchStartX.current = null;
+    shuffleTriggered.current = false;
+    shuffleJustHappened.current = false;
+    verticalScrollGesture.current = false;
   }
 
   function handleOpenCard(id: string) {
@@ -263,14 +251,10 @@ export default function HomeScreen() {
           contentContainerStyle={{ height: stackHeight + 24 }}
           showsVerticalScrollIndicator={false}
           nestedScrollEnabled
-          onResponderGrant={handleStackResponderGrant}
-          onResponderMove={handleStackResponderMove}
-          onResponderRelease={finishStackGesture}
-          onResponderTerminate={resetStackGesture}
-          onStartShouldSetResponder={() => false}
-          onMoveShouldSetResponder={() => false}
-          onStartShouldSetResponderCapture={() => false}
-          onMoveShouldSetResponderCapture={handleStackMoveCapture}
+          onTouchStart={handleStackTouchStart}
+          onTouchMove={handleStackTouchMove}
+          onTouchEnd={handleStackTouchEnd}
+          onTouchCancel={resetStackGesture}
         >
           <View style={[styles.stack, { height: stackHeight }]}>
             {visibleCards.map((card, index) => (
