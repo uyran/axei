@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
 import {
   Alert,
+  Animated,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -14,11 +15,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { RichEditor } from 'react-native-pell-rich-editor';
 
@@ -55,11 +51,18 @@ export default function CardDetailScreen() {
   const nameSelectionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const nameInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const editorRef = useRef<RichEditor>(null);
+  const [rotation] = useState(() => new Animated.Value(0));
+  const [activeFace, setActiveFace] = useState<'front' | 'back'>('front');
+  const flipping = useRef(false);
+  const faceSwitchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
       if (nameSelectionTimer.current) {
         clearTimeout(nameSelectionTimer.current);
+      }
+      if (faceSwitchTimer.current) {
+        clearTimeout(faceSwitchTimer.current);
       }
     };
   }, []);
@@ -75,9 +78,6 @@ export default function CardDetailScreen() {
     }, 150);
   }
 
-  const rotation = useSharedValue(0);
-  const [activeFace, setActiveFace] = useState<'front' | 'back'>('front');
-
   const [soundKey, setSoundKey] = useState<number>(0);
   const [selectedSoundUri, setSelectedSoundUri] = useState<number | null>(null);
   const flipSoundUri = require('../../../assets/sounds/sound2.mp3');
@@ -87,15 +87,29 @@ export default function CardDetailScreen() {
     setSoundKey((k) => k + 1);
   }
 
-  const frontStyle = useAnimatedStyle(() => ({
-    transform: [{ perspective: 1000 }, { rotateY: `${rotation.value}deg` }],
-    zIndex: rotation.value <= 90 ? 1 : 0,
-  }));
+  const frontStyle = {
+    transform: [
+      { perspective: 1000 },
+      {
+        rotateY: rotation.interpolate({
+          inputRange: [0, 180],
+          outputRange: ['0deg', '180deg'],
+        }),
+      },
+    ],
+  };
 
-  const backStyle = useAnimatedStyle(() => ({
-    transform: [{ perspective: 1000 }, { rotateY: `${rotation.value + 180}deg` }],
-    zIndex: rotation.value > 90 ? 1 : 0,
-  }));
+  const backStyle = {
+    transform: [
+      { perspective: 1000 },
+      {
+        rotateY: rotation.interpolate({
+          inputRange: [0, 180],
+          outputRange: ['180deg', '360deg'],
+        }),
+      },
+    ],
+  };
 
   useEffect(() => {
     if (!card) {
@@ -145,15 +159,40 @@ export default function CardDetailScreen() {
   }
 
   function handleFlip() {
+    if (flipping.current) {
+      return;
+    }
+    flipping.current = true;
     playFlipSound();
     nameInputRef.current?.blur();
     setNameSelection(undefined);
     editorRef.current?.dismissKeyboard();
     Keyboard.dismiss();
     const nextFace = activeFace === 'front' ? 'back' : 'front';
-    setActiveFace(nextFace);
     const target = nextFace === 'back' ? 180 : 0;
-    rotation.value = withTiming(target, { duration: FLIP_DURATION_MS });
+    if (faceSwitchTimer.current) {
+      clearTimeout(faceSwitchTimer.current);
+    }
+    faceSwitchTimer.current = setTimeout(() => {
+      setActiveFace(nextFace);
+      faceSwitchTimer.current = null;
+    }, FLIP_DURATION_MS / 2);
+    Animated.timing(rotation, {
+      toValue: target,
+      duration: FLIP_DURATION_MS,
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished) {
+        setActiveFace(nextFace);
+        flipping.current = false;
+        if (faceSwitchTimer.current) {
+          clearTimeout(faceSwitchTimer.current);
+          faceSwitchTimer.current = null;
+        }
+      } else {
+        flipping.current = false;
+      }
+    });
   }
 
   function handleDelete() {

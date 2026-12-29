@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   type GestureResponderEvent,
@@ -39,11 +39,16 @@ export default function HomeScreen() {
   const [shuffleDirection, setShuffleDirection] = useState<number>(1);
   const [shuffleAxis, setShuffleAxis] = useState<'x' | 'y' | null>(null);
   const [shuffleIntensity, setShuffleIntensity] = useState<number>(1);
-  const shuffleTouchStartY = useRef<number | null>(null);
-  const shuffleTouchStartX = useRef<number | null>(null);
   const shuffleTriggered = useRef(false);
   const shuffleJustHappened = useRef(false);
   const verticalScrollGesture = useRef(false);
+  const soundsEnabledRef = useRef(soundsEnabled);
+  const shuffleTouchStartY = useRef<number | null>(null);
+  const shuffleTouchStartX = useRef<number | null>(null);
+
+  useEffect(() => {
+    soundsEnabledRef.current = soundsEnabled;
+  }, [soundsEnabled]);
 
   const [soundKey, setSoundKey] = useState<number>(0);
   const [selectedSoundUri, setSelectedSoundUri] = useState<number | null>(null);
@@ -52,7 +57,7 @@ export default function HomeScreen() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   function playGestureSound() {
-    if (!soundsEnabled) return;
+    if (!soundsEnabledRef.current) return;
     setSelectedSoundUri(soundGestureUri);
     setSoundKey((k) => k + 1);
   }
@@ -63,7 +68,23 @@ export default function HomeScreen() {
     setSoundKey((k) => k + 1);
   }
 
-  function handleStackTouchStart(event: GestureResponderEvent) {
+  function resetStackGesture() {
+    shuffleTriggered.current = false;
+    shuffleJustHappened.current = false;
+    verticalScrollGesture.current = false;
+  }
+
+  function finishStackGesture() {
+    shuffleTriggered.current = false;
+    verticalScrollGesture.current = false;
+    if (shuffleJustHappened.current) {
+      setTimeout(() => {
+        shuffleJustHappened.current = false;
+      }, 300);
+    }
+  }
+
+  function handleStackResponderGrant(event: GestureResponderEvent) {
     shuffleTouchStartY.current = event.nativeEvent.pageY;
     shuffleTouchStartX.current = event.nativeEvent.pageX;
     shuffleTriggered.current = false;
@@ -71,7 +92,16 @@ export default function HomeScreen() {
     verticalScrollGesture.current = false;
   }
 
-  function handleStackTouchMove(event: GestureResponderEvent) {
+  function handleStackMoveCapture(event: GestureResponderEvent) {
+    if (shuffleTouchStartY.current == null || shuffleTouchStartX.current == null) {
+      return false;
+    }
+    const dy = event.nativeEvent.pageY - shuffleTouchStartY.current;
+    const dx = event.nativeEvent.pageX - shuffleTouchStartX.current;
+    return Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy);
+  }
+
+  function handleStackResponderMove(event: GestureResponderEvent) {
     if (shuffleTriggered.current || shuffleTouchStartY.current == null || shuffleTouchStartX.current == null) {
       return;
     }
@@ -82,7 +112,7 @@ export default function HomeScreen() {
       shuffleTriggered.current = true;
       return;
     }
-    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 64) {
+    if (Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy)) {
       setShuffleAxis('x');
       setShuffleDirection(dx > 0 ? 1 : -1);
       setShuffleIntensity(2);
@@ -94,11 +124,6 @@ export default function HomeScreen() {
         console.log('[haptics] falha ao vibrar', error);
       });
     }
-  }
-
-  function handleStackTouchEnd() {
-    shuffleTouchStartY.current = null;
-    shuffleTouchStartX.current = null;
   }
 
   function handleOpenCard(id: string) {
@@ -237,9 +262,15 @@ export default function HomeScreen() {
           style={styles.stackScroll}
           contentContainerStyle={{ height: stackHeight + 24 }}
           showsVerticalScrollIndicator={false}
-          onTouchStart={handleStackTouchStart}
-          onTouchMove={handleStackTouchMove}
-          onTouchEnd={handleStackTouchEnd}
+          nestedScrollEnabled
+          onResponderGrant={handleStackResponderGrant}
+          onResponderMove={handleStackResponderMove}
+          onResponderRelease={finishStackGesture}
+          onResponderTerminate={resetStackGesture}
+          onStartShouldSetResponder={() => false}
+          onMoveShouldSetResponder={() => false}
+          onStartShouldSetResponderCapture={() => false}
+          onMoveShouldSetResponderCapture={handleStackMoveCapture}
         >
           <View style={[styles.stack, { height: stackHeight }]}>
             {visibleCards.map((card, index) => (
